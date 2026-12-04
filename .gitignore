@@ -9,3 +9,7 @@ dist
 data/
 backend/data/
 artifacts/
+
+# 本地开发库（Prisma 生成的占位库，不是运行数据）
+backend/prisma/dev.db
+backend/prisma/dev.db-journal

@@ -20,6 +20,15 @@
   "env": {},
   "deploy": {
     "branch": "release",
-    "mode": "manual"
+    "mode": "manual",
+    "mounts": [
+      {
+        "name": "media",
+        "container": "/data/media",
+        "mode": "ro",
+        "required": false,
+        "description": "课程音视频根目录：一级目录=课程，文件=章节（m4a/mp3/mp4/m4v/mov）"
+      }
+    ]
   }
 }
