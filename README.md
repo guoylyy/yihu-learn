@@ -55,3 +55,13 @@ $F -f lavfi -i "testsrc2=size=640x360:rate=24:duration=18" -f lavfi -i "sine=fre
 - 环境变量：`YH_CLIENT_ID` / `YH_CLIENT_SECRET` / `YH_APP_URL` / `YH_API_URL` / `YH_WEB_URL` / `YH_BASE_PATH` 平台注入，不用手写；服务器上**不要**设 `DEV_USER`；`FEATURE_QINIU` 默认关
 - 单人模式：谁登录都用 userId=1 那份数据（和 v0.1 共用口令一样），第一个登录的平台用户记成空间主人（`Setting.owner.platformUserId`），v0.4 多用户时据此拆分
 - 发版：`./bump-version.sh x.y.z`（VERSION、yh-app.json、前后端 package.json 一起改）→ 填 CHANGELOG → `./release.sh`
+
+## 演示数据
+
+第一次部署可用仓库里的演示课程（5 门 13 节，含模拟笔记与输出）：
+
+```bash
+bash scripts/seed-demo.sh ~/yihu-one-local/apps/learn/data
+```
+
+已有 learn.db 不会被覆盖，只在缺库时复制。
