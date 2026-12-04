@@ -1,4 +1,4 @@
-// 七牛：v0.1 只做「测试连通」（用 AK/SK 查这个桶绑定的域名）。私有空间签名播放在 v0.2
+// 七牛：只做「测试连通」（用 AK/SK 查这个桶绑定的域名），FEATURE_QINIU=true 才挂接口。私有空间签名播放在 v0.3
 import crypto from 'node:crypto'
 
 const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_')

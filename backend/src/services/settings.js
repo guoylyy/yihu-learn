@@ -1,10 +1,10 @@
 // 设置都在 Setting 表（key/value 字符串），不写 .env。前端看到的是 publicSettings（密钥只说有没有）
-import crypto from 'node:crypto'
 import fs from 'node:fs'
 import { prisma } from '../lib/prisma.js'
 import { paths } from '../lib/env.js'
 import { badRequest } from '../lib/http.js'
 import { DEFAULT_TZ } from '../lib/dates.js'
+import { features } from '../lib/features.js'
 
 export const DEFAULTS = {
   mediaRoot: '',
@@ -49,7 +49,8 @@ export async function publicSettings() {
     mediaRootEffective: root,
     mediaRootExists: fs.existsSync(root),
     weeklyMinutes: Number(s.weeklyMinutes) || 0,
-    qiniu: { accessKey: s['qiniu.accessKey'], bucket: s['qiniu.bucket'], domain: s['qiniu.domain'], private: s['qiniu.private'] !== '0', hasSecret: !!s['qiniu.secretKey'] }
+    // 七牛暂缓（v0.3）：开关关着时不给前端
+    qiniu: features().qiniu ? { accessKey: s['qiniu.accessKey'], bucket: s['qiniu.bucket'], domain: s['qiniu.domain'], private: s['qiniu.private'] !== '0', hasSecret: !!s['qiniu.secretKey'] } : null
   }
 }
 
@@ -80,11 +81,4 @@ export async function update(body = {}) {
     if (q.private !== undefined) await set('qiniu.private', q.private ? '1' : '0')
   }
   return publicSettings()
-}
-
-/** 会话签名用的密钥：第一次用时生成，存库；改口令时换掉（其他设备上的会话随之失效） */
-export async function sessionSecret({ rotate = false } = {}) {
-  let v = rotate ? null : await get('auth.sessionSecret')
-  if (!v) { v = crypto.randomBytes(32).toString('base64url'); await set('auth.sessionSecret', v) }
-  return v
 }

@@ -16,7 +16,7 @@
           <Cover :course="c" :size="44" />
           <span class="main">
             <span class="title ellipsis">{{ c.title }}</span>
-            <span class="sub">{{ c.completedCount }}/{{ c.lessonCount }} 节 · {{ minutesText(c.durationSec) }}</span>
+            <span class="sub">{{ c.completedCount }}/{{ c.lessonCount }} 节 · {{ c.durationSec > 0 ? `共 ${minutesText(c.durationSec)}` : '时长未知' }}</span>
             <span class="bar"><i :style="{ width: `${pct(c.completedCount, c.lessonCount)}%` }" /></span>
           </span>
           <Icon name="chev" :size="18" class="chev" />

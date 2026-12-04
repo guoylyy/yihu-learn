@@ -1,9 +1,10 @@
-// /api：除了 /api/auth/* 都要空间口令会话。路由保持薄，逻辑在 services/
+// /api：都要登录（app.js 里挂了 auth.requireLogin：统一登录会话，或本地开发用户）。路由保持薄，逻辑在 services/
 import fs from 'node:fs'
 import { Router } from 'express'
 import { wrap, intId } from '../lib/http.js'
 import { parseRange } from '../lib/range.js'
 import { testConnect } from '../lib/qiniu.js'
+import { features } from '../lib/features.js'
 import * as auth from '../services/auth.js'
 import * as library from '../services/library.js'
 import * as progress from '../services/progress.js'
@@ -17,20 +18,8 @@ import { about } from '../services/about.js'
 const r = Router()
 const id = (req, k = 'id') => intId(req.params[k])
 
-// ---- 空间口令（免会话）----
-r.get('/auth/state', wrap(async (req) => ({ hasPassword: await auth.hasPassword(), authed: await auth.verifyToken(auth.readCookie(req)) })))
-r.post('/auth/setup', wrap(async (req, res) => { auth.setSession(req, res, await auth.setup(req.body?.password)); return { ok: true } }))
-r.post('/auth/login', wrap(async (req, res) => { auth.setSession(req, res, await auth.login(req.body?.password, req.ip)); return { ok: true } }))
-r.post('/auth/logout', wrap(async (req, res) => { auth.clearSession(req, res); return { ok: true } }))
-
-r.use(async (req, res, next) => {
-  try {
-    if (await auth.verifyToken(auth.readCookie(req))) return next()
-    res.status(401).json({ code: 401, message: '请先输入空间口令', needSetup: !(await auth.hasPassword()) })
-  } catch (e) {
-    next(e)
-  }
-})
+// ---- 我是谁（前端启动时取：本地开发提示条、功能开关）----
+r.get('/me', wrap((req) => auth.me(req, features())))
 
 // ---- 今天 / 指标 / 计划 ----
 r.get('/today', wrap(() => todaySvc.today()))
@@ -101,17 +90,18 @@ r.get('/outputs/:id/export', wrap(async (req, res) => {
 
 // ---- 设置 / 关于 ----
 r.get('/settings', wrap(() => settings.publicSettings()))
-r.put('/settings', wrap((req) => settings.update(req.body || {})))
-r.post('/settings/password', wrap(async (req, res) => {
-  auth.setSession(req, res, await auth.changePassword(req.body?.oldPassword, req.body?.newPassword))
-  return { ok: true }
+r.put('/settings', wrap((req) => {
+  const { qiniu, ...rest } = req.body || {}
+  return settings.update(features().qiniu ? { ...rest, qiniu } : rest)
 }))
-// 测试连通：表单里填了就用表单的，SK 没填用已保存的。永远 200，结果在 data.ok / data.message
-r.post('/settings/qiniu/test', wrap(async (req) => {
-  const s = await settings.getAll()
-  const q = req.body || {}
-  return testConnect({ accessKey: q.accessKey || s['qiniu.accessKey'], secretKey: q.secretKey || s['qiniu.secretKey'], bucket: q.bucket || s['qiniu.bucket'] })
-}))
+// 七牛（FEATURE_QINIU=true 才挂；v0.3 再做）。测试连通：表单里填了就用表单的，SK 没填用已保存的。永远 200，结果在 data.ok / data.message
+if (features().qiniu) {
+  r.post('/settings/qiniu/test', wrap(async (req) => {
+    const s = await settings.getAll()
+    const q = req.body || {}
+    return testConnect({ accessKey: q.accessKey || s['qiniu.accessKey'], secretKey: q.secretKey || s['qiniu.secretKey'], bucket: q.bucket || s['qiniu.bucket'] })
+  }))
+}
 r.get('/about', wrap(() => about()))
 
 r.use((req, res) => res.status(404).json({ code: 404, message: `没有接口 ${req.method} ${req.path}` }))

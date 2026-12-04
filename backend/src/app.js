@@ -6,6 +6,8 @@ import { prisma } from './lib/prisma.js'
 import { VERSION } from './lib/version.js'
 import { mountMcp } from './mcp.js'
 import api from './routes/api.js'
+import * as auth from './services/auth.js'
+import { ws } from './lib/platform.js'
 
 export function createApp() {
   const app = express()
@@ -26,10 +28,12 @@ export function createApp() {
   app.use(express.json({ limit: '1mb', type: ['application/json', 'text/plain'] }))
   mountMcp(app)
 
-  // 平台统一登录：v0.2 再接平台用户，现在先占位
-  app.get('/sso/callback', (req, res) => res.status(501).json({ code: 501, message: '统一登录 v0.2 接入；v0.1 用空间口令进入（打开应用首页输入口令）' }))
+  // 以虎 One 统一登录（services/auth.js）：没登录跳平台授权，回调换人、写本应用会话；/logout 清会话并让平台也退出
+  app.get('/sso/login', auth.ssoLogin)
+  app.get('/sso/callback', auth.ssoCallback)
+  app.get('/logout', auth.logout)
 
-  app.use('/api', api)
+  app.use('/api', auth.requireLogin, api)
 
   // 前端构建产物（生产环境）；单页应用用 hash 路由，只有 index.html 一个入口
   const STATIC_DIR = process.env.STATIC_DIR && path.resolve(process.env.STATIC_DIR)
@@ -38,6 +42,8 @@ export function createApp() {
     app.use('/assets', (req, res) => res.status(404).end())
     app.use(express.static(STATIC_DIR, { index: false }))
     app.get('*', (req, res) => {
+      // 页面入口：接了平台又没登录 → 302 去授权（浏览器带着 #/xxx 走完一圈，回来还是原来那页）
+      if (ws.enabled && !auth.currentUser(req)) return ws.beginLogin(req, res, '/')
       res.setHeader('Cache-Control', 'no-cache')
       res.sendFile(path.join(STATIC_DIR, 'index.html'))
     })

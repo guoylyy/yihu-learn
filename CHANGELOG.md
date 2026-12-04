@@ -2,6 +2,18 @@
 
 版本号遵循语义化版本：0.x 是测试版；加功能升次版本号，只修问题升修订号。改版本只用 `./bump-version.sh`。
 
+## 0.2.0 · 2026-12-04
+
+- **登录改走以虎 One 统一登录**，空间口令整套删除（登录页、`/api/auth/*`、设置里的「空间口令」）：没登录打开应用 → 302 平台授权 → `/sso/callback` 换人 → 本应用会话 cookie（HttpOnly、SameSite=Lax、7 天，签名密钥由 `YH_CLIENT_SECRET` 派生，不存口令）→ 回到原来那页。浏览器 / 1Password 里保存的是平台账号，应用里不再有第二个密码框。`/api/*` 未登录回 `401 { needLogin: true }`，前端整页跳 `sso/login`；新增 `/logout`（「我的 → 退出登录」）
+- 本地开发模式：没接平台且 `DEV_USER=1` 时以「本地开发用户」（userId=1）进入，页面顶部 32px 提示条「本地开发模式 · 未接平台登录」；配了 `YH_CLIENT_ID` / `YH_APP_ID` 或 `NODE_ENV=production` 自动关掉
+- 数据：原有进度 / 笔记 / 输出 / 学习记录 / 计划的 userId=1 不变；单人模式下统一登录进来的人都记在 userId=1，第一个登录的平台用户记成空间主人（`Setting.owner.platformUserId`）。迁移 `drop_space_password` 一次性删掉 `auth.passwordHash`、`auth.sessionSecret`（纯数据迁移，不改表）
+- 今天页补齐：「今日推荐」下面加「本周进度」（周一到周日 7 段，满 30 分钟主色、今天描边，右上角「本周 N 分钟 / 目标 M 分钟」）和「最近笔记」3 条（`mm:ss · 课程 · 首 24 字`，点了回到那个时间；「全部笔记 →」）
+- 七牛暂缓到 v0.3：设置页隐藏七牛块、测试连通接口不挂（代码保留，`FEATURE_QINIU=true` 打开）
+- 播放页：「记笔记」主色按钮 +「听完了 / 写点什么」描边次按钮；标题下「第 1/3 节 · 已听 62%」
+- 课程卡片「0/3 节 · 共 2 分钟」；我的页本周计划改成只列有安排的天：「4 日 周五 · 2 节」
+- 测试：后端 node:test 去掉口令用例，加统一登录（假平台）、未登录 401、本地开发模式、数据归属、迁移；前端加 Playwright 用例（`cd frontend && npm run build && npm test`）
+- 升级注意：装在以虎 One 上不用加环境变量（`YH_CLIENT_ID` / `YH_CLIENT_SECRET` / `YH_APP_URL` 平台注入）；**不要**在服务器上设 `DEV_USER`；升级后第一次打开会走一次平台登录
+
 ## 0.1.0 · 2026-12-04
 
 - 首个测试版。本地媒体目录（一级目录 = 课程，文件 = 章节）扫描建课，幂等；媒体走 `/api/media/:id`，支持 Range（iOS 能拖进度）

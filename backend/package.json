@@ -1,6 +1,6 @@
 {
   "name": "yihu-learn-backend",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,7 +12,6 @@
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
-    "bcryptjs": "^3.0.2",
     "dotenv": "^17.4.2",
     "express": "^4.21.0",
     "prisma": "^6.19.3"

@@ -1,5 +1,7 @@
 <template>
-  <router-view v-if="route.meta.bare" />
+  <!-- 本地开发模式（后端 DEV_USER=1、没接平台）：顶部一条 32px 提示，接了平台自动没有 -->
+  <div v-if="session.devMode" class="dev-bar" role="status">本地开发模式 · 未接平台登录</div>
+  <div v-if="session.checked && !session.user" class="page offline">连不上服务器，稍后刷新再试。</div>
   <div v-else class="shell">
     <!-- 宽屏：左侧列表式导航 -->
     <aside class="side">
@@ -28,6 +30,7 @@
 <script setup>
 import { useRoute } from 'vue-router'
 import Icon from './components/Icon.vue'
+import { session } from './session.js'
 
 const route = useRoute()
 const TABS = [
@@ -39,6 +42,8 @@ const TABS = [
 </script>
 
 <style scoped>
+.dev-bar { display: flex; align-items: center; justify-content: center; height: 32px; padding: 0 12px; background: var(--yh-highlight-soft); color: var(--yh-warning); border-bottom: 1px solid var(--yh-border); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.offline { padding-top: 48px; color: var(--yh-text-3); }
 .shell { min-height: 100vh; }
 .content { padding-bottom: calc(var(--yh-tabbar-h) + env(safe-area-inset-bottom)); }
 .side { display: none; }

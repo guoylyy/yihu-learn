@@ -2,13 +2,13 @@
 
 把散在七牛 / 本地硬盘的成套音视频课程，做成「**今天学什么 → 接着听 → 记一笔 → 写完一篇**」的闭环。手机 375 优先，装在以虎 One 个人空间。
 
-当前 **v0.1 测试版**：本地媒体目录、续播、时间戳笔记、今日指标与推荐、课后输出（AI 可选、可降级）、设置与关于、空间口令。怎么用见 [docs/使用说明.md](docs/使用说明.md)。
+当前 **v0.2 测试版**：以虎 One 统一登录、本地媒体目录、续播、时间戳笔记、今日指标与推荐（含本周进度、最近笔记）、课后输出（AI 可选、可降级）、设置与关于。怎么用见 [docs/使用说明.md](docs/使用说明.md)。
 
 | 版本 | 内容 |
 | --- | --- |
 | v0.1 | 本地媒体扫描与播放（Range）、续播、笔记、今日指标、输出草稿、设置 / 关于、VI 令牌、375 布局、`yh check` 通过 |
-| v0.2 | 七牛私有空间签名播放 + 按 key 前缀批量导入；平台统一登录（`/sso/callback`） |
-| v0.3 | AI 计划与推荐接上模型、输出导出到知识库 |
+| v0.2 | 平台统一登录（`/sso/login` → `/sso/callback`，删掉空间口令）、本地开发模式（`DEV_USER=1`）、今天页本周进度 + 最近笔记 |
+| v0.3 | **七牛**私有空间签名播放 + 按 key 前缀批量导入（v0.2 暂缓：设置页隐藏，`FEATURE_QINIU=true` 才出现）；AI 计划与推荐接上模型、输出导出到知识库 |
 | v0.4 | 家族多用户（邀请码加入、共享课程库、各自进度） |
 
 ## 结构
@@ -16,7 +16,7 @@
 ```
 backend/   Node 24 + Express 4 + Prisma 6 + SQLite（库在 DATA_DIR/learn.db）
   src/lib/        纯逻辑：dates / media（扫描、读时长）/ range / stats / recommend / templates / qiniu
-  src/services/   业务：library / progress / notes / outputs / today（推荐、计划）/ stats / settings / auth / ai / about
+  src/services/   业务：library / progress / notes / outputs / today（推荐、计划）/ stats / settings / auth（统一登录）/ ai / about
   src/routes/     /api（薄路由）
   src/mcp.js      /mcp（无状态 JSON-RPC）
   test/           node:test，每个文件一个临时库
@@ -27,11 +27,14 @@ frontend/  Vue 3 + Element Plus + Vite（hash 路由，资源相对路径，挂�
 ## 本地开发
 
 ```bash
-cd backend && npm install && npm run migrate && npm run dev     # :3020（库和媒体在仓库根目录 data/）
-cd frontend && npm install && npm run build && npm run preview  # :5200，/api 转给 :3020
+cd backend && npm install && npm run migrate && DEV_USER=1 npm run dev   # :3020（库和媒体在仓库根目录 data/）
+cd frontend && npm install && npm run build && npm run preview  # :5200，/api、/sso、/logout 转给 :3020
 cd backend && npm test                                          # 单元 + 接口测试
+cd frontend && npm run build && npm test                        # 前端（Playwright：守卫、今天页、首屏像素）
 cd ~/yihu-one-local && ./yh check ~/Develop/yihu/yihu-learn --strict
 ```
+
+本地没有以虎 One 时设 `DEV_USER=1`（或写进 `backend/.env`）：以「本地开发用户」（userId=1）进入，页面顶部有一条「本地开发模式 · 未接平台登录」。一旦配了 `YH_CLIENT_ID` / `YH_APP_ID` 或 `NODE_ENV=production`，这个模式自动关掉。也可以 `STATIC_DIR=../frontend/dist` 让后端直接托管前端，只开 :3020 一个端口。
 
 造测试媒体（不进仓库）：
 
@@ -48,5 +51,7 @@ $F -f lavfi -i "testsrc2=size=640x360:rate=24:duration=18" -f lavfi -i "sine=fre
 - 清单 `yh-app.json`：`code=learn`、端口 3020、`/health`、`/mcp`、`ui.responsive=true`、`deploy.mode=manual`
 - `database: true` 是清单要求的，但本应用用 **SQLite**（`/data/learn.db`），平台注入的 MySQL `DATABASE_URL` 不用
 - 容器以 root 启动（平台的 `/data` 绑定挂载属主是 root），启动时 `prisma migrate deploy`
-- v0.1 登录用空间口令；`/sso/callback` 返回 501 占位
+- 登录只走统一登录（v0.2 起，没有应用内口令）：`GET /sso/login` 302 到平台授权，`GET /sso/callback` 用 `lib/yh-one.mjs` 换人后写本应用会话 cookie `learn_sid`（HttpOnly、SameSite=Lax、7 天、路径限定 `/apps/learn`，签名密钥由 `YH_CLIENT_SECRET` 派生，服务端不存会话）；`/api/*` 未登录 `401 { code: 401, needLogin: true }`；`GET /logout` 清会话并让平台退出
+- 环境变量：`YH_CLIENT_ID` / `YH_CLIENT_SECRET` / `YH_APP_URL` / `YH_API_URL` / `YH_WEB_URL` / `YH_BASE_PATH` 平台注入，不用手写；服务器上**不要**设 `DEV_USER`；`FEATURE_QINIU` 默认关
+- 单人模式：谁登录都用 userId=1 那份数据（和 v0.1 共用口令一样），第一个登录的平台用户记成空间主人（`Setting.owner.platformUserId`），v0.4 多用户时据此拆分
 - 发版：`./bump-version.sh x.y.z`（VERSION、yh-app.json、前后端 package.json 一起改）→ 填 CHANGELOG → `./release.sh`

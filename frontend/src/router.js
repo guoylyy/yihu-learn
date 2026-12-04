@@ -1,10 +1,9 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
-import { session, checkSession } from './session.js'
+import { session, loadMe } from './session.js'
 
 // tab：底部 / 侧栏哪一项亮
 const routes = [
   { path: '/', redirect: '/today' },
-  { path: '/login', component: () => import('./views/Login.vue'), meta: { title: '空间口令', bare: true } },
   { path: '/today', component: () => import('./views/Today.vue'), meta: { title: '今天', tab: 'today' } },
   { path: '/courses', component: () => import('./views/Courses.vue'), meta: { title: '课程', tab: 'courses' } },
   { path: '/courses/:id', component: () => import('./views/Course.vue'), meta: { title: '课程', tab: 'courses' } },
@@ -21,9 +20,9 @@ const routes = [
 
 export const router = createRouter({ history: createWebHashHistory(), routes, scrollBehavior: () => ({ top: 0 }) })
 
-router.beforeEach(async (to) => {
-  if (!session.checked) await checkSession()
-  if (to.path !== '/login' && !session.authed) return { path: '/login', query: { next: to.fullPath } }
-  if (to.path === '/login' && session.authed) return '/today'
+// 守卫：没会话 → 整页跳 sso/login（loadMe 里跳），这次导航取消
+router.beforeEach(async () => {
+  if (!session.user) await loadMe()
+  if (!session.user) return false
 })
 router.afterEach((to) => { document.title = `${to.meta.title ? to.meta.title + ' · ' : ''}课程学习空间` })

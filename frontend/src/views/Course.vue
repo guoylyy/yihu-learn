@@ -4,7 +4,7 @@
     <section class="intro">
       <Cover :course="c" :size="56" />
       <div class="main">
-        <div class="muted small">{{ c.category }} · {{ c.lessonCount }} 节 · {{ minutesText(c.durationSec) }}</div>
+        <div class="muted small">{{ c.category }} · {{ c.lessonCount }} 节 · {{ c.durationSec > 0 ? `共 ${minutesText(c.durationSec)}` : '时长未知' }}</div>
         <div class="bar gap8"><i :style="{ width: `${pct(c.completedCount, c.lessonCount)}%` }" /></div>
         <div class="muted small gap4">已听完 {{ c.completedCount }} 节</div>
       </div>

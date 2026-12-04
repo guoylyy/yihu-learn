@@ -1,6 +1,6 @@
 // 接口地址一律用相对路径（'api/x'）：应用挂在 /apps/learn/ 下
 import { ElMessage } from 'element-plus'
-import { session } from './session.js'
+import { goLogin } from './session.js'
 
 async function request(method, path, body, { quiet = false } = {}) {
   let r
@@ -16,10 +16,10 @@ async function request(method, path, body, { quiet = false } = {}) {
     throw e
   }
   const j = await r.json().catch(() => ({ code: r.status, message: `服务器返回 HTTP ${r.status}` }))
-  // 会话过期 / 口令被改：回口令页
-  if (r.status === 401 && !path.startsWith('auth/')) {
-    session.expire(j.needSetup)
-    throw new Error(j.message)
+  // 会话过期：整页跳统一登录，回来还是这一页
+  if (r.status === 401) {
+    goLogin()
+    throw Object.assign(new Error(j.message || '登录已过期'), { status: 401 })
   }
   if (j.code !== 0) {
     if (!quiet) ElMessage.error(j.message || '出错了')

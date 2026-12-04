@@ -1,5 +1,5 @@
 // 课程学习空间的数据模型（SQLite，库文件在 DATA_DIR/learn.db；连接串由 src/lib/env.js / scripts/prisma.mjs 算出来放进 LEARN_DB_URL）。
-// v0.1 是单人模式：userId 固定为 1（空间口令就是这一个人）；v0.4 家族多用户时 userId = 平台 user.id。
+// 单人模式（v0.1–v0.3）：userId 固定为 1（v0.2 起是统一登录进来的空间主人，见 src/lib/platform.js）；v0.4 家族多用户时 userId = 平台 user.id。
 // 表结构改动要向前兼容（先加字段、后删字段）：平台回滚只回代码不回数据库。
 
 generator client {
@@ -131,7 +131,7 @@ model Plan {
   @@index([userId, weekStart])
 }
 
-/// 设置：空间口令哈希、会话密钥、媒体目录、每周目标、七牛配置……
+/// 设置：媒体目录、每周目标、空间主人（owner.*）、七牛配置……
 model Setting {
   key       String   @id
   value     String

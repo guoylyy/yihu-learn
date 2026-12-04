@@ -6,8 +6,8 @@ import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import { fileURLToPath, URL } from 'node:url'
 
 const target = process.env.VITE_API_TARGET || 'http://localhost:3020'
-// 开发 :5173（vite dev）/ 预览 :5200（vite preview），都把 /api、/health 转给后端 :3020
-const proxy = { '/api': { target, changeOrigin: true }, '/health': { target, changeOrigin: true } }
+// 开发 :5173（vite dev）/ 预览 :5200（vite preview），都把 /api、/health、登录（/sso、/logout）转给后端 :3020
+const proxy = Object.fromEntries(['/api', '/health', '/sso', '/logout'].map(p => [p, { target, changeOrigin: true }]))
 
 export default defineConfig({
   // 资源用相对路径：装在以虎 One 的 /apps/learn/ 下也能用

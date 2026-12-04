@@ -1,93 +1,79 @@
-// 空间口令：第一次进来设口令（bcrypt 存 Setting），之后每次会话校验；会话是签名 cookie，7 天
-import crypto from 'node:crypto'
-import bcrypt from 'bcryptjs'
-import { badRequest, unauthorized, HttpError } from '../lib/http.js'
+// 登录只走以虎 One 统一登录（v0.2 起；空间口令整套已删）。浏览器里保存 / 自动填充的是平台账号，应用里没有第二个密码框。
+//   GET /sso/login     → 302 平台授权页（SDK 生成 state，记在临时 cookie yh_sid）
+//   GET /sso/callback  → 校验 state、用 code 换平台用户 → 写本应用会话 cookie（lib/session.js，7 天）→ 302 回原页面
+//   GET /logout        → 清本应用会话，302 平台退出（换个账号登录后回到本应用）
+//   /api/* 没会话      → 401 { code: 401, needLogin: true }，前端整页跳 sso/login
+// 本地开发（没接平台 + DEV_USER=1）：一律当「本地开发用户」（userId=1），见 lib/platform.js
+import { ws, devMode, devUser, localUserId, platformConfigured } from '../lib/platform.js'
+import * as session from '../lib/session.js'
 import * as settings from './settings.js'
 
-export const COOKIE = 'learn_sid'
-export const SESSION_DAYS = 7
-const MIN_LEN = 4
-
-const sign = (secret, exp) => crypto.createHmac('sha256', secret).update(`learn.${exp}`).digest('base64url')
-
-export async function hasPassword() {
-  return !!(await settings.get('auth.passwordHash'))
+/** 当前用户：{ id（本应用 userId）, platformId, name, dev }；没登录 null */
+export function currentUser(req) {
+  const dev = devUser()
+  if (dev) return dev
+  const s = session.verify(session.readCookie(req))
+  return s ? { id: localUserId(s), platformId: s.platformId, name: s.name, dev: false } : null
 }
 
-export async function issue(now = Date.now()) {
-  const exp = now + SESSION_DAYS * 86400_000
-  return `${exp}.${sign(await settings.sessionSecret(), exp)}`
+const LOGIN_HINT = '登录已过期，请重新登录'
+
+/** /api 的登录检查：没登录 401 + needLogin（不 302，平台规范 3.2-5） */
+export function requireLogin(req, res, next) {
+  const u = currentUser(req)
+  if (u) { req.user = u; return next() }
+  res.status(401).json({ code: 401, message: platformConfigured() || ws.enabled ? LOGIN_HINT : '没接以虎 One 统一登录；本地开发请设 DEV_USER=1', needLogin: true })
 }
 
-export async function verifyToken(token, now = Date.now()) {
-  const m = /^(\d+)\.([\w-]+)$/.exec(String(token || ''))
-  if (!m || Number(m[1]) < now) return false
-  const want = Buffer.from(sign(await settings.sessionSecret(), m[1]))
-  const got = Buffer.from(m[2])
-  return want.length === got.length && crypto.timingSafeEqual(want, got)
+/** 登录后回到哪：只认本应用内的 / 或 /#/xxx，别的一律回首页（防开放跳转） */
+export function safeNext(v) {
+  const s = String(v || '/')
+  return /^\/(#\/[\w\-/.?=&%]*)?$/.test(s) && !s.startsWith('//') ? s : '/'
 }
 
-function checkNew(pw) {
-  const p = String(pw ?? '')
-  if (p.length < MIN_LEN) throw badRequest(`口令至少 ${MIN_LEN} 位`)
-  if (p.length > 128) throw badRequest('口令太长了')
-  return p
+function text(res, status, msg) {
+  res.status(status).type('text/plain; charset=utf-8').send(msg)
 }
 
-/** 只在还没有口令时能设 */
-export async function setup(password) {
-  if (await hasPassword()) throw badRequest('口令已经设过了，请直接输入口令')
-  await settings.set('auth.passwordHash', await bcrypt.hash(checkNew(password), 10))
-  await settings.sessionSecret({ rotate: true })
-  return issue()
+export function ssoLogin(req, res) {
+  const next = safeNext(req.query.next)
+  if (ws.enabled) return ws.beginLogin(req, res, next)
+  if (devMode()) return res.redirect(302, `..${next}`) // 相对 /sso/login 往上一级 = 应用首页（挂在 /apps/learn 下也对）
+  text(res, 503, '这个应用还没接以虎 One 统一登录（缺 YH_CLIENT_ID / YH_CLIENT_SECRET / YH_APP_URL）。请从以虎 One 工作台打开；本地开发可设 DEV_USER=1。')
 }
 
-// 防猜：同一来源连续错 5 次锁 1 分钟（内存里记，重启清零）
-const fails = new Map()
-export function resetFails() { fails.clear() }
-
-export async function login(password, ip = '') {
-  const f = fails.get(ip)
-  if (f && f.until > Date.now()) throw new HttpError(429, '错太多次了，1 分钟后再试')
-  const hash = await settings.get('auth.passwordHash')
-  if (!hash) throw unauthorized('还没设空间口令', { needSetup: true })
-  if (!(await bcrypt.compare(String(password ?? ''), hash))) {
-    const n = (f?.count || 0) + 1
-    fails.set(ip, { count: n >= 5 ? 0 : n, until: n >= 5 ? Date.now() + 60_000 : 0 })
-    throw unauthorized('口令不对')
+export async function ssoCallback(req, res) {
+  if (!ws.enabled) return text(res, 503, '这个应用还没接以虎 One 统一登录，回调用不上。')
+  let next
+  try {
+    next = await ws.finishLogin(req, { code: String(req.query.code || ''), state: String(req.query.state || '') })
+  } catch (e) {
+    return text(res, 401, `登录失败：${e.message}`)
   }
-  fails.delete(ip)
-  return issue()
+  const user = ws.currentUser(req)
+  ws.logout(req) // SDK 的内存会话只用来核对 state，换到人以后就不要了
+  if (!user?.id) return text(res, 401, '登录失败：平台没返回用户，请从以虎 One 重新打开')
+  await rememberOwner(user)
+  session.setSession(req, res, session.issue(user))
+  res.redirect(302, next || '/')
 }
 
-/** 改口令：旧口令要对；换会话密钥，别的设备要重新输入 */
-export async function changePassword(oldPw, newPw) {
-  const hash = await settings.get('auth.passwordHash')
-  if (hash && !(await bcrypt.compare(String(oldPw ?? ''), hash))) throw badRequest('原口令不对')
-  await settings.set('auth.passwordHash', await bcrypt.hash(checkNew(newPw), 10))
-  await settings.sessionSecret({ rotate: true })
-  return issue()
+export function logout(req, res) {
+  session.clearSession(req, res)
+  if (!ws.enabled) return res.redirect(302, './')
+  ws.logout(req)
+  res.redirect(302, ws.logoutUrl(req))
 }
 
-export function readCookie(req, name = COOKIE) {
-  for (const part of String(req.headers.cookie || '').split(';')) {
-    const i = part.indexOf('=')
-    if (i > 0 && part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1).trim())
-  }
-  return null
+/** 第一个登录的平台用户记成空间主人（userId=1 那份数据是他的）；之后不再改 */
+async function rememberOwner(user) {
+  if (await settings.get('owner.platformUserId')) return
+  await settings.set('owner.platformUserId', user.id)
+  await settings.set('owner.name', String(user.name || '').slice(0, 40))
 }
 
-/** cookie 路径跟着挂载前缀走（平台经 Caddy 转发时带 X-Forwarded-Prefix: /apps/learn） */
-export function cookiePath(req) {
-  const p = String(req.headers['x-forwarded-prefix'] || '')
-  return /^\/[\w/-]*$/.test(p) ? p.replace(/\/$/, '') || '/' : '/'
-}
-
-export function setSession(req, res, token) {
-  const secure = req.secure || req.headers['x-forwarded-proto'] === 'https'
-  res.setHeader('Set-Cookie', `${COOKIE}=${token}; Path=${cookiePath(req)}; Max-Age=${SESSION_DAYS * 86400}; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`)
-}
-
-export function clearSession(req, res) {
-  res.setHeader('Set-Cookie', `${COOKIE}=; Path=${cookiePath(req)}; Max-Age=0; HttpOnly; SameSite=Lax`)
+/** 前端启动时取：我是谁、是不是本地开发模式、哪些功能开着 */
+export function me(req, features) {
+  const u = req.user
+  return { user: { id: u.id, name: u.name, platformId: u.platformId }, devMode: !!u.dev, features }
 }

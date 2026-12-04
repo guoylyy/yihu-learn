@@ -3,7 +3,6 @@ export class HttpError extends Error {
   constructor(status, message, extra) { super(message); this.status = status; this.extra = extra }
 }
 export const badRequest = (m) => new HttpError(400, m)
-export const unauthorized = (m = '请先输入空间口令', extra) => new HttpError(401, m, extra)
 export const notFound = (m = '不存在') => new HttpError(404, m)
 
 /** 路由保持薄：wrap(req => svc.fn(...)) */

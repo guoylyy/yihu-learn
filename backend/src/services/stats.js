@@ -1,7 +1,7 @@
 // 学习记录：DailyStat 按天累加（日期按设置的时区）
 import { prisma, OWNER } from '../lib/prisma.js'
 import { dayInTz, addDays, weekStart } from '../lib/dates.js'
-import { streak, sumRange, minutes } from '../lib/stats.js'
+import { streak, sumRange, minutes, weekBars } from '../lib/stats.js'
 import * as settings from './settings.js'
 
 export async function today() {
@@ -40,6 +40,7 @@ export async function summary() {
     streak: streak(days, t),
     completedLessons: completed,
     outputs, notes,
-    totalMinutes: minutes(all._sum.seconds)
+    totalMinutes: minutes(all._sum.seconds),
+    week: weekBars(days, ws, t)
   }
 }

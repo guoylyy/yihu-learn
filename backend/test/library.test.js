@@ -98,10 +98,8 @@ test('Range 解析：后缀、截断、非法', async () => {
   assert.equal(parseRange('bytes=0-1,5-6', 100), 'invalid')
 })
 
-test('媒体：没有会话 401；越出媒体目录的 key 读不到', async () => {
+test('媒体：越出媒体目录的 key 读不到（没登录 401 见 auth.test.js）', async () => {
   const lesson = await t.prisma.lesson.findFirst()
-  const r = await t.call('GET', `/api/media/${lesson.id}`, undefined, { noCookie: true })
-  assert.equal(r.status, 401)
   const evil = await t.prisma.lesson.create({ data: { courseId: lesson.courseId, title: 'x', mediaType: 'audio', mediaKey: '../../etc/hosts' } })
   const r2 = await t.call('GET', `/api/media/${evil.id}`)
   assert.equal(r2.status, 404)

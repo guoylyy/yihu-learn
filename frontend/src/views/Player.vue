@@ -11,12 +11,13 @@
     </div>
 
     <h2 class="lesson">{{ l.title }}</h2>
-    <div class="muted small">第 {{ index + 1 }}/{{ l.lessons.length }} 节<template v-if="completed"> · 已听完</template></div>
+    <div class="muted small num" data-test="lesson-meta">第 {{ index + 1 }}/{{ l.lessons.length }} 节 · {{ completed ? '已听完' : `已听 ${heard}%` }}</div>
 
+    <!-- 主次分明：记笔记是主按钮（主色底），听完了 / 写点什么是次按钮（描边） -->
     <div class="actions">
       <el-button class="tap" type="primary" @click="openNote()">记笔记</el-button>
-      <el-button v-if="!completed" class="tap" @click="markDone">听完了</el-button>
-      <el-button v-else class="tap" @click="router.push(`/write/${l.id}`)">写点什么</el-button>
+      <el-button v-if="!completed" class="tap btn-secondary" @click="markDone">听完了</el-button>
+      <el-button v-else class="tap btn-secondary" @click="router.push(`/write/${l.id}`)">写点什么</el-button>
       <button v-if="l.nextId" class="text-link next" @click="router.push(`/play/${l.nextId}`)">下一节</button>
     </div>
 
@@ -55,7 +56,7 @@ import PageHead from '../components/PageHead.vue'
 import Icon from '../components/Icon.vue'
 import NoteSheet from '../components/NoteSheet.vue'
 import { api } from '../api.js'
-import { clock } from '../format.js'
+import { clock, pct } from '../format.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -64,6 +65,9 @@ const l = ref(null), notes = ref([]), media = ref(null)
 const completed = ref(false), sheet = ref(false), editingNote = ref(null), confirmId = ref(null)
 const src = computed(() => api.url(`media/${id}`))
 const index = computed(() => l.value.lessons.findIndex(x => x.id === l.value.id))
+// 已听百分比：播放中跟着当前位置走，没播之前用上次的位置
+const pos = ref(0), dur = ref(0)
+const heard = computed(() => pct(pos.value, dur.value))
 const now = () => media.value?.currentTime || 0
 
 // ---- 进度上报：每 10 秒 + 暂停 + 离开页（切后台 / 关页面用 sendBeacon）----
@@ -93,6 +97,8 @@ const handlers = {
       if (d > 0 && d < 3) unsent += d
     }
     lastT = el.currentTime
+    pos.value = el.currentTime
+    if (Number.isFinite(el.duration) && el.duration > 0) dur.value = el.duration
   },
   onSeeked() { lastT = media.value?.currentTime ?? null },
   onPause: report,
@@ -149,6 +155,8 @@ async function markDone() {
 onMounted(async () => {
   l.value = await api.get(`lessons/${id}`)
   completed.value = !!l.value.completedAt
+  pos.value = l.value.positionSec || 0
+  dur.value = l.value.durationSec || 0
   loadNotes()
   timer = setInterval(() => { if (media.value && !media.value.paused) report() }, 10_000)
   document.addEventListener('visibilitychange', onHide)
@@ -173,6 +181,18 @@ onBeforeUnmount(() => {
 .lesson { margin: 14px 0 2px; font-size: 18px; font-weight: 600; }
 .actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
 .actions .el-button + .el-button { margin-left: 0; }
+/* 次按钮：白底描边、正文色（平台色板：主按钮主色底，次按钮描边） */
+.btn-secondary.el-button {
+  --el-button-bg-color: var(--yh-card);
+  --el-button-text-color: var(--yh-text);
+  --el-button-border-color: var(--yh-border-strong);
+  --el-button-hover-bg-color: var(--yh-hover);
+  --el-button-hover-text-color: var(--yh-text);
+  --el-button-hover-border-color: var(--yh-border-strong);
+  --el-button-active-bg-color: var(--yh-fill-3);
+  --el-button-active-text-color: var(--yh-text);
+  --el-button-active-border-color: var(--yh-border-strong);
+}
 .next { margin-left: auto; }
 .note { cursor: default; align-items: flex-start; gap: 4px; padding-right: 8px; }
 .note .body { white-space: pre-wrap; word-break: break-word; padding-top: 11px; font-size: 14px; }

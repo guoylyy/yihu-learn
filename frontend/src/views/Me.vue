@@ -24,15 +24,13 @@
         <h2>本周计划<span v-if="plan" class="muted small"> · 每周 {{ plan.targetMinutes }} 分钟{{ plan.by === 'rule' ? '，按每天平均排' : '' }}</span></h2>
         <button class="text-link" :disabled="planBusy" @click="makePlan">{{ plan ? '重新排' : '排一份' }}</button>
       </div>
-      <div v-if="plan" class="rows">
-        <div v-for="d in plan.days" :key="d.date" class="row plan-day" :class="{ today: d.date === plan.today }">
-          <span class="day num">{{ dayText(d.date).replace(/^\d+月/, '') }}</span>
-          <span class="main">
-            <span v-if="!d.items.length" class="sub">休息</span>
-            <span v-for="it in d.items" :key="it.lessonId" class="title ellipsis">{{ it.title }} <i class="muted small">{{ it.minutes }} 分</i></span>
-          </span>
-        </div>
-      </div>
+      <!-- 只列有安排的天，一行一天：「4 日 周五 · 2 节」，没安排的不占行 -->
+      <ul v-if="plan && planDays.length" class="plan-list card">
+        <li v-for="d in planDays" :key="d.date" :class="{ today: d.date === plan.today }" :title="d.items.map(it => it.title).join('、')">
+          <span class="num">{{ dayLabel(d.date) }}</span> · {{ d.items.length }} 节<span v-if="d.date === plan.today" class="tag">今天</span>
+        </li>
+      </ul>
+      <p v-else-if="plan" class="muted small">这 7 天没排到课：章节都学完了，或者还没有课程。</p>
       <p v-else class="muted small">按「每周可投入」把没学完的章节排进接下来 7 天，每天 1–2 节。</p>
     </section>
 
@@ -47,8 +45,7 @@
       <div class="rows">
         <button class="row" @click="open('media')"><span class="main"><span class="title">媒体目录</span><span class="sub ellipsis">{{ cfg?.mediaRootEffective }}</span></span><Icon name="chev" :size="18" class="chev" /></button>
         <button class="row" @click="open('weekly')"><span class="main title">每周可投入</span><span class="end">{{ cfg?.weeklyMinutes }} 分钟</span><Icon name="chev" :size="18" class="chev" /></button>
-        <button class="row" @click="open('password')"><span class="main title">空间口令</span><span class="end">修改</span><Icon name="chev" :size="18" class="chev" /></button>
-        <button class="row" @click="open('qiniu')"><span class="main title">七牛云存储</span><span class="end">{{ cfg?.qiniu.accessKey && cfg?.qiniu.hasSecret ? cfg.qiniu.bucket || '已配置' : '未配置' }}</span><Icon name="chev" :size="18" class="chev" /></button>
+        <button v-if="session.features.qiniu" class="row" @click="open('qiniu')"><span class="main title">七牛云存储</span><span class="end">{{ cfg?.qiniu.accessKey && cfg?.qiniu.hasSecret ? cfg.qiniu.bucket || '已配置' : '未配置' }}</span><Icon name="chev" :size="18" class="chev" /></button>
       </div>
     </section>
 
@@ -56,7 +53,7 @@
       <div class="rows">
         <button class="row" @click="router.push('/help')"><span class="main title">帮助</span><Icon name="chev" :size="18" class="chev" /></button>
         <button class="row" @click="router.push('/about')"><span class="main title">关于</span><span class="end">v{{ version }}</span><Icon name="chev" :size="18" class="chev" /></button>
-        <button class="row" @click="logout"><span class="main title">退出（下次要重新输入口令）</span></button>
+        <a v-if="!session.devMode" class="row" href="logout"><span class="main"><span class="title">退出登录</span><span class="sub ellipsis">当前：{{ session.user?.name }}（以虎 One 账号）</span></span></a>
       </div>
     </section>
 
@@ -83,19 +80,14 @@
             <div class="help">排「本周计划」时按每天平均分：{{ Math.round((Number(f.weeklyMinutes) || 0) / 7) }} 分钟 / 天。</div>
           </div>
         </template>
-        <template v-else-if="kind === 'password'">
-          <div class="field"><label>原口令</label><el-input v-model="f.oldPassword" class="tap-input" type="password" show-password autocomplete="current-password" /></div>
-          <div class="field"><label>新口令（至少 4 位）</label><el-input v-model="f.newPassword" class="tap-input" type="password" show-password autocomplete="new-password" /></div>
-          <div class="help">改了以后，其他设备要重新输入口令。</div>
-        </template>
         <template v-else-if="kind === 'qiniu'">
           <div class="field"><label>AccessKey</label><el-input v-model="f.accessKey" class="tap-input" autocomplete="off" /></div>
-          <div class="field"><label>SecretKey</label><el-input v-model="f.secretKey" class="tap-input" type="password" show-password autocomplete="off" :placeholder="cfg.qiniu.hasSecret ? '已保存，留空不改' : ''" /></div>
+          <div class="field"><label>SecretKey</label><el-input v-model="f.secretKey" class="tap-input" type="password" show-password autocomplete="off" data-1p-ignore :placeholder="cfg.qiniu.hasSecret ? '已保存，留空不改' : ''" /></div>
           <div class="field"><label>空间（桶）名</label><el-input v-model="f.bucket" class="tap-input" /></div>
           <div class="field"><label>访问域名</label><el-input v-model="f.domain" class="tap-input" placeholder="https://cdn.example.com" /></div>
           <div class="field switch"><label>私有空间（播放地址要签名）</label><el-switch v-model="f.private" class="tap" /></div>
           <p v-if="testMsg" class="notice">{{ testMsg }}</p>
-          <div class="help">存在本应用的数据库里，不写 .env。v0.1 只保存和测试连通；按七牛 key 前缀导入课程、私有空间签名播放在 v0.2。</div>
+          <div class="help">存在本应用的数据库里，不写 .env。现在只保存和测试连通；按七牛 key 前缀导入课程、私有空间签名播放在 v0.3。</div>
         </template>
       </div>
     </el-drawer>
@@ -103,7 +95,7 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import PageHead from '../components/PageHead.vue'
@@ -114,10 +106,12 @@ import { isMobile } from '../viewport.js'
 import { session } from '../session.js'
 
 const router = useRouter()
-const TITLES = { media: '媒体目录', weekly: '每周可投入', password: '空间口令', qiniu: '七牛云存储' }
+const TITLES = { media: '媒体目录', weekly: '每周可投入', qiniu: '七牛云存储' }
 const s = ref(null), cfg = ref(null), plan = ref(null), version = ref('')
 const all = ref(false), sheet = ref(false), kind = ref(''), busy = ref(false), planBusy = ref(false), testMsg = ref('')
 const f = reactive({})
+const planDays = computed(() => (plan.value?.days || []).filter(d => d.items.length))
+const dayLabel = (date) => dayText(date).replace(/^\d+月(\d+)日/, '$1 日')
 
 onMounted(async () => {
   ;[s.value, cfg.value, plan.value] = await Promise.all([api.get('stats'), api.get('settings'), api.get('plan')])
@@ -130,7 +124,6 @@ function open(k) {
   for (const key of Object.keys(f)) delete f[key]
   if (k === 'media') f.mediaRoot = cfg.value.mediaRoot
   if (k === 'weekly') f.weeklyMinutes = cfg.value.weeklyMinutes
-  if (k === 'password') Object.assign(f, { oldPassword: '', newPassword: '' })
   if (k === 'qiniu') Object.assign(f, { ...cfg.value.qiniu, secretKey: '' })
   sheet.value = true
 }
@@ -138,17 +131,12 @@ function open(k) {
 async function save() {
   busy.value = true
   try {
-    if (kind.value === 'password') {
-      await api.post('settings/password', f)
-      ElMessage.success('口令改好了')
-    } else {
-      const body = kind.value === 'qiniu' ? { qiniu: { accessKey: f.accessKey, secretKey: f.secretKey, bucket: f.bucket, domain: f.domain, private: f.private } } : { ...f }
-      cfg.value = await api.put('settings', body)
-      ElMessage.success('保存好了')
-      if (kind.value === 'media') {
-        const r = await api.post('library/scan')
-        ElMessage.success(`重新扫描：${r.courses} 门课 ${r.lessons} 节`)
-      }
+    const body = kind.value === 'qiniu' ? { qiniu: { accessKey: f.accessKey, secretKey: f.secretKey, bucket: f.bucket, domain: f.domain, private: f.private } } : { ...f }
+    cfg.value = await api.put('settings', body)
+    ElMessage.success('保存好了')
+    if (kind.value === 'media') {
+      const r = await api.post('library/scan')
+      ElMessage.success(`重新扫描：${r.courses} 门课 ${r.lessons} 节`)
     }
     sheet.value = false
   } finally {
@@ -179,11 +167,6 @@ async function makePlan() {
   }
 }
 
-async function logout() {
-  await api.post('auth/logout')
-  session.authed = false
-  router.replace('/login')
-}
 </script>
 
 <style scoped>
@@ -191,12 +174,11 @@ async function logout() {
 .more { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--yh-border-soft); }
 .all { margin-left: -4px; }
 .section-head h2 span { font-weight: 400; }
-.plan-day { cursor: default; min-height: 48px; align-items: flex-start; }
-.plan-day:hover { background: none; }
-.plan-day.today { background: var(--yh-fill); }
-.plan-day .title { font-size: 14px; }
-.plan-day i { font-style: normal; }
-.day { flex: none; width: 64px; font-size: 13px; color: var(--yh-text-2); padding-top: 1px; }
+.plan-list { list-style: none; margin: 0; padding: 6px 16px; }
+.plan-list li { padding: 6px 0; font-size: 14px; line-height: 1.6; }
+.plan-list li + li { border-top: 1px solid var(--yh-border-soft); }
+.plan-list li.today { font-weight: 600; }
+.tag { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--yh-highlight); }
 .switch { display: flex; align-items: center; justify-content: space-between; }
 .switch label { margin: 0; }
 </style>
