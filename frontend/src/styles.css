@@ -1,0 +1,124 @@
+/* 令牌来自 yh-vi.css（平台同步，勿手改）。这里不定义颜色：Element 的变量都从 --yh-* 推出来 */
+html:root {
+  --el-color-primary: var(--yh-primary);
+  --el-color-primary-light-3: color-mix(in srgb, var(--yh-primary) 70%, var(--yh-card));
+  --el-color-primary-light-5: color-mix(in srgb, var(--yh-primary) 50%, var(--yh-card));
+  --el-color-primary-light-7: color-mix(in srgb, var(--yh-primary) 30%, var(--yh-card));
+  --el-color-primary-light-8: color-mix(in srgb, var(--yh-primary) 20%, var(--yh-card));
+  --el-color-primary-light-9: var(--yh-primary-soft);
+  --el-color-primary-dark-2: var(--yh-primary-dark);
+  --el-color-success: var(--yh-success);
+  --el-color-success-light-9: color-mix(in srgb, var(--yh-success) 10%, var(--yh-card));
+  --el-color-warning: var(--yh-warning);
+  --el-color-warning-light-9: color-mix(in srgb, var(--yh-warning) 10%, var(--yh-card));
+  --el-color-danger: var(--yh-danger);
+  --el-color-danger-light-9: color-mix(in srgb, var(--yh-danger) 10%, var(--yh-card));
+  --el-color-error: var(--yh-danger);
+  --el-color-error-light-9: color-mix(in srgb, var(--yh-danger) 10%, var(--yh-card));
+  --el-color-info: var(--yh-text-3);
+  --el-color-info-light-9: var(--yh-fill);
+  --el-text-color-primary: var(--yh-text);
+  --el-text-color-regular: var(--yh-text-2);
+  --el-text-color-secondary: var(--yh-text-3);
+  --el-text-color-placeholder: var(--yh-text-3);
+  --el-border-color: var(--yh-border);
+  --el-border-color-light: var(--yh-border);
+  --el-border-color-lighter: var(--yh-border-soft);
+  --el-border-color-hover: var(--yh-border-strong);
+  --el-bg-color: var(--yh-card);
+  --el-bg-color-overlay: var(--yh-card);
+  --el-bg-color-page: var(--yh-bg);
+  --el-fill-color-light: var(--yh-fill);
+  --el-fill-color-lighter: var(--yh-fill);
+  --el-fill-color-blank: var(--yh-card);
+  --el-border-radius-base: var(--yh-radius-sm);
+  --el-font-family: var(--yh-font);
+  --el-box-shadow-light: none;
+  --learn-pad: 16px;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--yh-bg); color: var(--yh-text); font-family: var(--yh-font); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+body { overflow-x: hidden; }
+a { color: var(--yh-highlight); text-decoration: none; }
+button { font: inherit; color: inherit; }
+
+/* VI：主按钮主色底，次按钮描边，文字链用强调色；卡片无阴影 */
+.el-button--primary {
+  --el-button-text-color: var(--yh-on-primary);
+  --el-button-hover-text-color: var(--yh-on-primary);
+  --el-button-active-text-color: var(--yh-on-primary);
+  --el-button-disabled-text-color: var(--yh-on-primary);
+  --el-button-hover-bg-color: var(--yh-primary-dark);
+  --el-button-hover-border-color: var(--yh-primary-dark);
+}
+.el-message { box-shadow: none; border: 1px solid var(--yh-border); }
+
+/* ---- 能点的东西 ≥44px：用局部 class 抬，不全局覆盖 Element ---- */
+.tap { min-height: 44px; min-width: 44px; }
+.el-button.tap { padding-left: 16px; padding-right: 16px; font-size: 15px; }
+.tap-input .el-input__wrapper, .tap-input .el-select__wrapper, .tap-input.el-select .el-select__wrapper { min-height: 44px; }
+.tap-input .el-textarea__inner { font-size: 15px; line-height: 1.6; }
+/* 文字链（标题右侧那种）：看着小，点击区 44px */
+.text-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 4px; border: 0; background: none; color: var(--yh-highlight); font-size: 14px; cursor: pointer; white-space: nowrap; }
+.text-link:disabled { color: var(--yh-text-3); cursor: default; }
+.text-link.danger { color: var(--yh-danger); }
+
+/* ---- 页面骨架 ---- */
+.page { padding: 0 var(--learn-pad) 24px; max-width: 760px; }
+.card { background: var(--yh-card); border: 1px solid var(--yh-border); border-radius: var(--yh-radius); padding: 14px 16px; }
+.section { margin-top: 20px; }
+.section-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.section-head h2 { margin: 0; font-size: 14px; font-weight: 600; color: var(--yh-text-2); }
+.muted { color: var(--yh-text-3); }
+.small { font-size: 13px; }
+.num { font-family: var(--yh-font-num); font-variant-numeric: tabular-nums; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.empty { padding: 24px 0; color: var(--yh-text-3); font-size: 14px; line-height: 1.7; }
+.notice { font-size: 13px; color: var(--yh-text-2); background: var(--yh-fill-2); border-radius: var(--yh-radius-sm); padding: 8px 12px; }
+
+/* 列表式行：整行可点，左右结构，分隔线 */
+.rows { background: var(--yh-card); border: 1px solid var(--yh-border); border-radius: var(--yh-radius); overflow: hidden; }
+.row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 16px; border: 0; border-top: 1px solid var(--yh-border-soft); background: none; text-align: left; color: var(--yh-text); cursor: pointer; }
+.row:first-child { border-top: 0; }
+.row:hover { background: var(--yh-hover); }
+.row .main { flex: 1; min-width: 0; }
+.row .title { font-size: 15px; }
+.row .sub { font-size: 13px; color: var(--yh-text-3); margin-top: 2px; }
+.row .end { flex: none; font-size: 13px; color: var(--yh-text-3); text-align: right; }
+.chev { flex: none; color: var(--yh-text-3); }
+
+/* 进度条 */
+.bar { height: 4px; border-radius: 2px; background: var(--yh-fill-3); overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--yh-highlight); }
+
+/* 三个数一行 */
+.stats { display: flex; gap: 8px; }
+.stat { flex: 1; min-width: 0; }
+.stat b { display: block; font-family: var(--yh-font-num); font-variant-numeric: tabular-nums; font-size: 22px; font-weight: 600; line-height: 1.25; }
+.stat span { font-size: 12px; color: var(--yh-text-3); white-space: nowrap; }
+
+/* 抽屉：自己画头（标题 + 右侧文字链 + 44px 关闭） */
+.el-drawer { box-shadow: none; }
+.el-drawer__body { padding: 0; }
+.sheet-head { display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 4px 8px 4px 4px; border-bottom: 1px solid var(--yh-border-soft); position: sticky; top: 0; background: var(--yh-card); z-index: 1; }
+.sheet-head h3 { flex: 1; margin: 0; font-size: 16px; font-weight: 600; }
+.sheet-body { padding: 16px; }
+.field { margin-bottom: 16px; }
+.field > label { display: block; font-size: 13px; color: var(--yh-text-2); margin-bottom: 6px; }
+.field .help { font-size: 12px; color: var(--yh-text-3); margin-top: 6px; line-height: 1.6; }
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--yh-radius-sm); background: none; color: var(--yh-text); cursor: pointer; flex: none; }
+.icon-btn:hover { background: var(--yh-hover); }
+
+@media (max-width: 760px) {
+  .el-drawer.sheet-bottom { border-radius: var(--yh-radius) var(--yh-radius) 0 0; padding-bottom: env(safe-area-inset-bottom); }
+}
+@media (min-width: 761px) {
+  html:root { --learn-pad: 24px; }
+}
+
+/* 列表行里的 span 一行一个 */
+.row .title, .row .sub, .row .bar { display: block; }
+.row .bar { margin-top: 6px; }
+.gap4 { margin-top: 4px; }
+.gap8 { margin-top: 8px; }

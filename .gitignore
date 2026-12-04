@@ -1,0 +1,11 @@
+node_modules
+.env
+.env.*
+!.env.example
+dist
+.DS_Store
+*.log
+# 本地数据：SQLite 库、测试媒体（不进仓库）
+data/
+backend/data/
+artifacts/

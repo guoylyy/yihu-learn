@@ -1,0 +1,139 @@
+// 课程学习空间的数据模型（SQLite，库文件在 DATA_DIR/learn.db；连接串由 src/lib/env.js / scripts/prisma.mjs 算出来放进 LEARN_DB_URL）。
+// v0.1 是单人模式：userId 固定为 1（空间口令就是这一个人）；v0.4 家族多用户时 userId = 平台 user.id。
+// 表结构改动要向前兼容（先加字段、后删字段）：平台回滚只回代码不回数据库。
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("LEARN_DB_URL")
+}
+
+/// 课程：媒体目录下的一个一级子目录（source=local）或七牛的一个 key 前缀（source=qiniu，v0.2）
+model Course {
+  id          Int      @id @default(autoincrement())
+  /// 幂等键：local 是相对媒体目录的目录名，qiniu 是 key 前缀
+  dirKey      String   @unique
+  title       String
+  /// 封面文件（相对课程目录），没有就前端画「首字 + 主色块」
+  cover       String?
+  category    String   @default("未分类")
+  description String   @default("")
+  source      String   @default("local")
+  sort        Int      @default(0)
+  /// 扫描时目录不见了：不删（进度、笔记还挂着），列表里不显示
+  missing     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  lessons     Lesson[]
+}
+
+/// 章节：课程目录里的一个媒体文件
+model Lesson {
+  id          Int        @id @default(autoincrement())
+  courseId    Int
+  course      Course     @relation(fields: [courseId], references: [id])
+  title       String
+  /// audio | video
+  mediaType   String
+  /// 幂等键：相对媒体目录的路径（local）/ 七牛 key（qiniu）
+  mediaKey    String     @unique
+  /// 秒；扫描时从文件头读，读不出是 0，第一次播放时由播放器回填
+  durationSec Int        @default(0)
+  sizeBytes   Int        @default(0)
+  sort        Int        @default(0)
+  transcript  String?
+  missing     Boolean    @default(false)
+  createdAt   DateTime   @default(now())
+  progress    Progress[]
+  notes       Note[]
+  outputs     Output[]
+
+  @@index([courseId, sort])
+}
+
+/// 续播进度：一人一节一条
+model Progress {
+  id           Int       @id @default(autoincrement())
+  userId       Int       @default(1)
+  lessonId     Int
+  lesson       Lesson    @relation(fields: [lessonId], references: [id])
+  positionSec  Int       @default(0)
+  durationSec  Int       @default(0)
+  completedAt  DateTime?
+  lastPlayedAt DateTime  @default(now())
+
+  @@unique([userId, lessonId])
+  @@index([userId, lastPlayedAt])
+}
+
+/// 按天聚合（日期按设置的时区）。seconds 是实际播放的秒数（不是进度条位置的差）
+model DailyStat {
+  id               Int    @id @default(autoincrement())
+  userId           Int    @default(1)
+  /// YYYY-MM-DD
+  date             String
+  seconds          Int    @default(0)
+  lessonsCompleted Int    @default(0)
+  notesCount       Int    @default(0)
+
+  @@unique([userId, date])
+}
+
+/// 时间戳笔记
+model Note {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @default(1)
+  lessonId  Int
+  lesson    Lesson   @relation(fields: [lessonId], references: [id])
+  atSec     Int      @default(0)
+  body      String
+  /// MCP save_note 的去重键（同一个键只存一次）
+  dedupeKey String?  @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, createdAt])
+}
+
+/// 学习输出：课后写的文章 / 小结（Markdown）
+model Output {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @default(1)
+  lessonId  Int
+  lesson    Lesson   @relation(fields: [lessonId], references: [id])
+  /// summary | article
+  kind      String   @default("article")
+  title     String
+  bodyMd    String
+  /// 生成草稿用的模型；固定模板是 template
+  aiModel   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, createdAt])
+}
+
+/// 周计划：7 天、每天 1–2 节
+model Plan {
+  id            Int      @id @default(autoincrement())
+  userId        Int      @default(1)
+  /// 周一 YYYY-MM-DD
+  weekStart     String
+  targetMinutes Int
+  /// [{ date, items: [{ lessonId, title, courseTitle, minutes }] }]
+  itemsJson     String
+  /// ai | rule
+  by            String   @default("rule")
+  createdAt     DateTime @default(now())
+
+  @@index([userId, weekStart])
+}
+
+/// 设置：空间口令哈希、会话密钥、媒体目录、每周目标、七牛配置……
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
