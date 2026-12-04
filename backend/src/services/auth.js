@@ -7,6 +7,7 @@
 import { ws, devMode, devUser, localUserId, platformConfigured } from '../lib/platform.js'
 import * as session from '../lib/session.js'
 import * as settings from './settings.js'
+import { VERSION } from '../lib/version.js'
 
 /** 当前用户：{ id（本应用 userId）, platformId, name, dev }；没登录 null */
 export function currentUser(req) {
@@ -72,8 +73,8 @@ async function rememberOwner(user) {
   await settings.set('owner.name', String(user.name || '').slice(0, 40))
 }
 
-/** 前端启动时取：我是谁、是不是本地开发模式、哪些功能开着 */
+/** 前端启动时取：我是谁、是不是本地开发模式、哪些功能开着、版本号（和 /health 同源） */
 export function me(req, features) {
   const u = req.user
-  return { user: { id: u.id, name: u.name, platformId: u.platformId }, devMode: !!u.dev, features }
+  return { user: { id: u.id, name: u.name, platformId: u.platformId }, devMode: !!u.dev, features, version: VERSION }
 }

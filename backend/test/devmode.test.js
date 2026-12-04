@@ -2,6 +2,7 @@
 import test, { before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { boot, putFile } from './helpers.js'
+import { VERSION } from '../src/lib/version.js'
 
 let t
 before(async () => { t = await boot({ env: { DEV_USER: '1' } }) })
@@ -10,7 +11,7 @@ after(() => t.close())
 test('DEV_USER=1：不用登录，/api/me 标出本地开发模式，接口照常', async () => {
   const me = await t.call('GET', '/api/me', undefined, { noCookie: true })
   assert.equal(me.status, 200)
-  assert.deepEqual(me.body.data, { user: { id: 1, name: '本地开发用户', platformId: null }, devMode: true, features: { qiniu: false } })
+  assert.deepEqual(me.body.data, { user: { id: 1, name: '本地开发用户', platformId: null }, devMode: true, features: { qiniu: false }, version: VERSION })
   assert.equal((await t.call('GET', '/api/today')).status, 200)
   assert.equal((await t.call('GET', '/api/settings')).status, 200)
 })

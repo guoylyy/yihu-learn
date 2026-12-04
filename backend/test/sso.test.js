@@ -6,6 +6,7 @@ import path from 'node:path'
 import test, { before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { boot, fakePlatform, putFile } from './helpers.js'
+import { VERSION } from '../src/lib/version.js'
 
 const CHEN = { id: 96, name: '陈月婷', username: 'chenyt', roles: ['MEMBER'] }
 const WANG = { id: 97, name: '王二', username: 'wanger', roles: ['MEMBER'] }
@@ -93,7 +94,7 @@ test('/sso/callback 换人成功：7 天 HttpOnly + SameSite=Lax 会话，回到
 
   const me = await t.call('GET', '/api/me')
   assert.equal(me.status, 200)
-  assert.deepEqual(me.body.data, { user: { id: 1, name: '陈月婷', platformId: 96 }, devMode: false, features: { qiniu: false } })
+  assert.deepEqual(me.body.data, { user: { id: 1, name: '陈月婷', platformId: 96 }, devMode: false, features: { qiniu: false }, version: VERSION })
   assert.equal((await t.call('GET', '/api/today')).status, 200)
   assert.equal((await t.call('GET', '/')).status, 200, '登录后页面入口直接给 index.html')
 })

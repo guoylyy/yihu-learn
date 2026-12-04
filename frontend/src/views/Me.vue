@@ -115,7 +115,9 @@ const dayLabel = (date) => dayText(date).replace(/^\d+月(\d+)日/, '$1 日')
 
 onMounted(async () => {
   ;[s.value, cfg.value, plan.value] = await Promise.all([api.get('stats'), api.get('settings'), api.get('plan')])
-  version.value = (await fetch('health').then(r => r.json()).catch(() => ({}))).version || ''
+  // 版本号从 api/me 取（反代到根路径时 health 会落到静态服务）；取不到再回退 health
+  version.value = (await api.get('me', undefined, { quiet: true }).catch(() => ({}))).version
+    || (await fetch('health').then(r => r.json()).catch(() => ({}))).version || ''
 })
 
 function open(k) {

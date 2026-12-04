@@ -23,5 +23,7 @@ test('清单：code=learn、端口 3020、健康检查 /health、MCP /mcp、手�
   assert.equal(m.health, '/health')
   assert.equal(m.mcp, '/mcp')
   assert.equal(m.ui.responsive, true)
-  assert.deepEqual(m.deploy, { branch: 'release', mode: 'manual' })
+  // deploy 可以带 mounts（media 挂载是正常运行配置），只锁发布分支和方式
+  assert.equal(m.deploy.branch, 'release')
+  assert.equal(m.deploy.mode, 'manual')
 })
