@@ -7,7 +7,7 @@
     </div>
     <div v-else class="stage audio">
       <div class="disc"><Icon name="audio" :size="40" /></div>
-      <audio ref="media" :src="src" controls preload="metadata" v-bind="handlers" />
+      <audio ref="media" :src="src" controls playsinline preload="metadata" v-bind="handlers" />
     </div>
 
     <h2 class="lesson">{{ l.title }}</h2>
@@ -72,7 +72,9 @@ const now = () => media.value?.currentTime || 0
 
 // ---- 进度上报：每 10 秒 + 暂停 + 离开页（切后台 / 关页面用 sendBeacon）----
 // deltaSec 是两次上报之间真正播放的秒数（timeupdate 的小步累加；拖进度的大跳不算）
+// 位置不可信时不报：媒体还没拿到元数据（readyState 0，比如切后台被系统回收后重新加载中），这时 currentTime 是 0，报上去会把进度冲掉
 let unsent = 0, lastT = null, timer = null, resumed = false
+const known = () => media.value && resumed && media.value.readyState >= 1
 function payload() {
   const el = media.value
   const p = { lessonId: id, positionSec: Math.floor(el?.currentTime || 0), durationSec: Math.floor(Number.isFinite(el?.duration) ? el.duration : 0), deltaSec: Math.round(unsent) }
@@ -80,18 +82,18 @@ function payload() {
   return p
 }
 async function report() {
-  if (!media.value || !resumed) return
+  if (!known()) return
   const r = await api.post('progress', payload(), { quiet: true }).catch(() => null)
   if (r?.justCompleted) { completed.value = true; ElMessage.success('这节听完了，可以「写点什么」') }
 }
 function beacon() {
-  if (media.value && resumed) api.beacon('progress', payload())
+  if (known()) api.beacon('progress', payload())
 }
 const handlers = {
-  onLoadedmetadata: resume,
+  onLoadedmetadata() { resumed ? restore() : resume() },
   onTimeupdate() {
     const el = media.value
-    if (!el) return
+    if (!el || el.readyState < 1) return // 重新加载时那次「归零」的 timeupdate 不算，pos 留着给 restore 用
     if (lastT !== null && !el.paused && !el.seeking) {
       const d = el.currentTime - lastT
       if (d > 0 && d < 3) unsent += d
@@ -119,6 +121,14 @@ function resume() {
   resumed = true
   if (t !== null) el.play().catch(() => {}) // 从笔记点过来：直接接着播（浏览器不让就等用户点）
 }
+// 切后台回来媒体被重新加载（iOS 省内存会这样）：元数据再来一次、位置回到 0，就跳回刚才听到的地方
+function restore() {
+  const el = media.value
+  if (el && el.currentTime < 1 && pos.value >= 1) {
+    el.currentTime = Math.min(pos.value, Math.max(0, (Number.isFinite(el.duration) ? el.duration : dur.value) - 1))
+    lastT = el.currentTime
+  }
+}
 function seek(sec) {
   const el = media.value
   if (!el) return
@@ -135,7 +145,11 @@ function onOrientation(e) {
   const req = el.requestFullscreen?.bind(el) || el.webkitEnterFullscreen?.bind(el)
   try { req && Promise.resolve(req()).catch(() => {}) } catch { /* 不让全屏就用 CSS 铺满 */ }
 }
-const onHide = () => { if (document.visibilityState === 'hidden') beacon() }
+// 切后台：立刻 beacon 一次；回前台：后台时计时器被冻住，正在播就补报一次，把这段时间的位置对齐
+const onHide = () => {
+  if (document.visibilityState === 'hidden') beacon()
+  else if (media.value && !media.value.paused) report()
+}
 
 async function loadNotes() { notes.value = await api.get('notes', { lessonId: id }) }
 function openNote(n = null) { editingNote.value = n; sheet.value = true }
@@ -194,7 +208,7 @@ onBeforeUnmount(() => {
   --el-button-active-border-color: var(--yh-border-strong);
 }
 .next { margin-left: auto; }
-.note { cursor: default; align-items: flex-start; gap: 4px; padding-right: 8px; }
+.note { cursor: default; align-items: flex-start; gap: 8px; padding-right: 8px; }
 .note .body { white-space: pre-wrap; word-break: break-word; padding-top: 11px; font-size: 14px; }
 .stamp { flex: none; min-height: 44px; min-width: 56px; border: 0; background: none; color: var(--yh-highlight); font-size: 14px; cursor: pointer; text-align: left; padding: 0; }
 .row.cur { background: var(--yh-fill); }

@@ -1,6 +1,6 @@
 {
   "name": "yihu-learn-frontend",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "sync-vi": "node scripts/sync-vi.mjs",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "audit:mobile": "node ../scripts/mobile-audit.mjs"
   },
   "dependencies": {
     "element-plus": "^2.14.2",

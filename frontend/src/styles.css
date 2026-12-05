@@ -42,6 +42,8 @@ html, body { margin: 0; background: var(--yh-bg); color: var(--yh-text); font-fa
 body { overflow-x: hidden; }
 a { color: var(--yh-highlight); text-decoration: none; }
 button { font: inherit; color: inherit; }
+/* 表单元素兜底 16px：iOS 聚焦 <16px 的输入框会整页放大（Element 自己的输入框在下面「手机输入框」里单独抬） */
+input, textarea, select { font-size: 16px; }
 
 /* VI：主按钮主色底，次按钮描边，文字链用强调色；卡片无阴影 */
 .el-button--primary {
@@ -101,7 +103,7 @@ button { font: inherit; color: inherit; }
 /* 抽屉：自己画头（标题 + 右侧文字链 + 44px 关闭） */
 .el-drawer { box-shadow: none; }
 .el-drawer__body { padding: 0; }
-.sheet-head { display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 4px 8px 4px 4px; border-bottom: 1px solid var(--yh-border-soft); position: sticky; top: 0; background: var(--yh-card); z-index: 1; }
+.sheet-head { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 4px 8px 4px 4px; border-bottom: 1px solid var(--yh-border-soft); position: sticky; top: 0; background: var(--yh-card); z-index: 1; }
 .sheet-head h3 { flex: 1; margin: 0; font-size: 16px; font-weight: 600; }
 .sheet-body { padding: 16px; }
 .field { margin-bottom: 16px; }
@@ -109,6 +111,15 @@ button { font: inherit; color: inherit; }
 .field .help { font-size: 12px; color: var(--yh-text-3); margin-top: 6px; line-height: 1.6; }
 .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--yh-radius-sm); background: none; color: var(--yh-text); cursor: pointer; flex: none; }
 .icon-btn:hover { background: var(--yh-hover); }
+
+/* ---- 手机输入框：≤768 或触屏（含 iPad 横屏）一律 16px，iOS 聚焦才不会整页放大；textarea 顶部对齐、至少 140px ---- */
+@media (max-width: 768px), (pointer: coarse) {
+  input, textarea, select { font-size: 16px; line-height: 1.5; }
+  .el-input__inner, .el-select__wrapper, .el-select__input,
+  .el-textarea__inner, .tap-input .el-textarea__inner { font-size: 16px; }
+  /* autosize 会写行内 min-height，这里要压过它 */
+  .el-textarea__inner, .tap-input .el-textarea__inner { line-height: 1.5; min-height: 140px !important; vertical-align: top; }
+}
 
 @media (max-width: 760px) {
   .el-drawer.sheet-bottom { border-radius: var(--yh-radius) var(--yh-radius) 0 0; padding-bottom: env(safe-area-inset-bottom); }

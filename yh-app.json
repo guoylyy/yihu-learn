@@ -1,7 +1,7 @@
 {
   "code": "learn",
   "name": "课程学习空间",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "icon": "icon.svg",
   "category": "学习成长",
   "description": "成套音视频课程的学习台：今天学什么、接着听、时间戳笔记、听完写一篇（本地媒体目录，以虎 One 统一登录；七牛 v0.3 接入）",

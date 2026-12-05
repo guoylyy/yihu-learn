@@ -22,6 +22,6 @@ const goBack = () => (window.history.state?.back ? router.back() : router.push(t
 .head:has(.icon-btn) { padding-left: 4px; }
 h1 { flex: 1; min-width: 0; margin: 0; font-size: 18px; font-weight: 600; }
 .desc { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--yh-text-3); }
-.right { display: flex; align-items: center; flex: none; }
+.right { display: flex; align-items: center; gap: 8px; flex: none; } /* 相邻文字链留 8px */
 @media (min-width: 761px) { .head { min-height: 60px; padding-right: var(--learn-pad); } }
 </style>
